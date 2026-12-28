@@ -118,6 +118,10 @@ node tools/textures.mjs           # draws the textures
 
 These need Node 20.11 or newer. Away from a Mac, say where Chrome is: `BROWSER=/path/to/chrome node tests/run.mjs`.
 
+## License
+
+[MIT](LICENSE): use it, change it and share it, even commercially, as long as you keep the license and copyright notice.
+
 ---
 
 Not made by or connected to Google or The Browser Company, who make Chrome and Arc.
