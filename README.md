@@ -1,12 +1,19 @@
+<div align="center">
+
+<img src="extension/icons/128.png" width="88" alt="">
+
 # Arc-ify Chrome
 
-A sidebar that makes Chrome look and work like Arc: swipe between colorful spaces, keep your favorite sites on top, and tuck everything else below the line.
+**Make Chrome look and work like Arc.**<br>
+Colorful spaces you swipe between, your favorite sites on top, and everything else below the line.
+
+**[Download](https://github.com/Tanmay-Johri/Arc-ify-Chrome/releases/latest/download/Arc-ify-Chrome.zip)** &nbsp;·&nbsp; [How to install](#install) &nbsp;·&nbsp; [What it can do](#everything-you-can-do) &nbsp;·&nbsp; [Your data](#your-data)
+
+</div>
+
+![Every tab in its place: the sidebar beside a web page, with favorites on top, this space's sites below them and other tabs under a line](docs/images/sidebar.webp)
 
 It is built on Chrome's own tab groups and bookmarks, so nothing is locked inside the extension.
-
-![The sidebar beside a web page, with favorites on top, pinned sites under them and other tabs below a line](docs/images/sidebar.png)
-
-**[Download the zip](https://github.com/Tanmay-Johri/Arc-ify-Chrome/releases/latest/download/Arc-ify-Chrome.zip)** and follow the steps below. It takes about a minute.
 
 ## Install
 
@@ -20,7 +27,7 @@ You need Chrome 141 or newer. Your version is at the top of `chrome://settings/h
 
 In Chrome's list, the extension is called **Spaces Sidebar**.
 
-![Chrome's extensions page, with Load unpacked on the left, Developer mode on the right, and Spaces Sidebar installed](docs/images/install.png)
+![Chrome's extensions page, with Developer mode marked as step 3 and Load unpacked as step 4](docs/images/install.webp)
 
 If you used GitHub's green **Code > Download ZIP** button instead, choose the `extension` folder inside the unzipped one.
 
@@ -37,7 +44,7 @@ Download the new zip, replace the contents of your folder with the new files, an
 
 Swipe sideways with two fingers on the sidebar to move between spaces. It follows your fingers and decides only when you lift them.
 
-![Four spaces side by side: Unspaced in black, Work in dark blue, Garden in green and Making things in pink](docs/images/spaces.png)
+![A space for everything: five spaces side by side, each with its own colors, texture and tabs](docs/images/spaces.webp)
 
 From top to bottom, a space has:
 
@@ -54,7 +61,7 @@ A space with no tabs shows a blank page in its own colors. One such page always 
 
 Hide the sidebar, then touch the edge of the window where it lives. A narrower one slides out over the page and goes when the pointer leaves. Drag its inner edge to change its width.
 
-![A narrow sidebar floating over the left edge of a web page](docs/images/hover.png)
+![There when you reach for it: a narrow sidebar floating over the left edge of a web page](docs/images/hover.webp)
 
 To turn this off, right-click the extension's icon, or use the **⋯** menu of a space.
 
@@ -62,7 +69,7 @@ To turn this off, right-click the extension's icon, or use the **⋯** menu of a
 
 Hover a space's name and click **⋯**, then **Edit name and look**. Choose up to three colors, light or dark, one of 42 icons, and a texture: film grain, paper, linen, leather, cement, brick, gravel, grass, wood, marble, metal, clouds, smoke, or your own picture.
 
-<img src="docs/images/look.png" width="640" alt="The editor for a space, with colors, light or dark, textures and icons">
+![Make it yours: the editor for a space, beside the same sidebar in crumpled paper, marble, clouds, leather, metal and grass](docs/images/look.webp)
 
 ## Everything you can do
 
@@ -117,6 +124,8 @@ node tools/textures.mjs           # draws the textures
 ```
 
 These need Node 20.11 or newer. Away from a Mac, say where Chrome is: `BROWSER=/path/to/chrome node tests/run.mjs`.
+
+The pictures show the real sidebar with made-up sites. The window frame around it is drawn, and simpler than Chrome's own.
 
 ## License
 
