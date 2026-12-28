@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spaces</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-pin" viewBox="0 0 20 20"><path d="M7.500 3.500h5l-.6 5 2.600 3H5.500l2.600-3zM10 11.500V17"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 20 20"><path d="M7 8.500l3 3 3-3"/></symbol>
+  <symbol id="i-star" viewBox="0 0 20 20"><path d="M10 3.500l2 4.200 4.500.6-3.300 3.200.8 4.500-4-2.200L6 16l.8-4.500L3.500 8.300 8 7.700z"/></symbol>
+  <symbol id="i-picture" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2.500"/><path d="M3.500 14l4-4 3.500 3.500 2-2 3.500 3"/><circle cx="12.800" cy="7.800" r="1"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4.5v11M4.5 10h11"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 20 20"><path d="M4.500 10h11"/></symbol>
+  <symbol id="i-x" viewBox="0 0 20 20"><path d="M6 6l8 8M14 6l-8 8"/></symbol>
+  <symbol id="i-more" viewBox="0 0 20 20"><path stroke-width="2.600" d="M5 10h.01M10 10h.01M15 10h.01"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 20 20"><path class="duo" d="M2.500 6A1.500 1.500 0 0 1 4 4.500h3.700l1.800 2H16A1.500 1.500 0 0 1 17.500 8v6a1.500 1.500 0 0 1-1.500 1.500H4A1.500 1.500 0 0 1 2.500 14z"/><path d="M2.500 9h15"/></symbol>
+  <symbol id="i-folder-open" viewBox="0 0 20 20"><path d="M3 13.500V6a1.500 1.500 0 0 1 1.500-1.500h3.200l1.800 2h5.500A1.500 1.500 0 0 1 16.500 8v.8"/><path class="duo" d="M5.200 8.800h12.600l-1.900 5.600a1.500 1.500 0 0 1-1.400 1.100H3.900a1 1 0 0 1-1-1.300z"/></symbol>
+  <symbol id="i-blank" viewBox="0 0 20 20"><rect x="3.500" y="3.500" width="13" height="13" rx="4"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 20 20"><path d="M4 8v4h2.500L10 15V5L6.500 8zM13 7.500a3.500 3.500 0 0 1 0 5"/></symbol>
+  <symbol id="i-muted" viewBox="0 0 20 20"><path d="M4 8v4h2.500L10 15V5L6.500 8zM13 8l4 4M17 8l-4 4"/></symbol>
+</svg>
+
+<svg hidden id="art"></svg>
+<div id="looks" aria-hidden="true"></div>
+<div id="everywhere" role="group" aria-label="Favorites, in every space"><div id="tiles"></div><button id="nofav" type="button"><svg aria-hidden="true"><use href="#i-star"/></svg><span>Add favorites for every space</span></button></div>
+<main id="viewport"><div id="track"></div></main>
+<footer>
+  <nav id="dots" aria-label="Spaces"></nav>
+  <button class="icon" id="add" aria-label="New space" title="New space"><svg><use href="#i-plus"/></svg></button>
+</footer>
+
+<div id="menu" role="menu" hidden></div>
+<dialog id="sheet"><form method="dialog">
+  <h2></h2>
+  <input type="text" aria-label="Web address" placeholder="Web address" autocomplete="off" spellcheck="false">
+  <p class="oops" role="alert" hidden></p>
+  <input type="text" aria-label="Name" autocomplete="off">
+  <div class="where seg" role="radiogroup" aria-label="Where to show it">
+    <label><input type="radio" name="where" value="here"><span></span></label>
+    <label><input type="radio" name="where" value="all"><span>Favorites</span></label>
+  </div>
+  <div class="buttons"><button type="button" value="cancel">Cancel</button><button type="submit" class="primary" value="ok">Save</button></div>
+</form></dialog>
+<dialog id="look"><form method="dialog">
+  <h2></h2>
+  <div class="who"><button type="button" class="pick" aria-label="Choose an icon" title="Choose an icon"></button><input type="text" aria-label="Name" placeholder="Name" maxlength="60" autocomplete="off"></div>
+  <div class="icons" role="radiogroup" aria-label="Icon" hidden></div>
+  <div class="line"><span>Colors</span><button type="button" class="icon less" aria-label="Remove the selected color" title="Remove the selected color"><svg><use href="#i-minus"/></svg></button><button type="button" class="icon more" aria-label="Add a color" title="Add a color"><svg><use href="#i-plus"/></svg></button></div>
+  <div class="field" role="group" aria-label="Drag to choose colors"></div>
+  <label class="line"><span>Color strength</span><input type="range" class="depth" min="0" max="1" step="0.01"></label>
+  <div class="seg" role="radiogroup" aria-label="Light or dark">
+    <label><input type="radio" name="look" value="auto"><span>Auto</span></label>
+    <label><input type="radio" name="look" value="light"><span>Light</span></label>
+    <label><input type="radio" name="look" value="dark"><span>Dark</span></label>
+  </div>
+  <div class="line"><span>Texture</span><small class="which"></small></div>
+  <div class="textures" role="radiogroup" aria-label="Texture"></div>
+  <input type="file" accept="image/*" hidden>
+  <p class="oops" role="alert" hidden>That picture could not be read.</p>
+  <label class="line"><span>Texture strength</span><input type="range" class="amount" min="0" max="1" step="0.01"></label>
+  <div class="buttons"><button type="button" value="cancel">Cancel</button><button type="submit" class="primary" value="ok">Save</button></div>
+</form></dialog>
+<div id="toast" role="status" hidden><span></span><button type="button">Undo</button></div>
+<script type="module" src="panel.js"></script>
+</body>
+</html>
