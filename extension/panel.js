@@ -624,22 +624,14 @@ function render() {
 
 /** The icons every space shows: saved favorites, open or not, and tabs Chrome has pinned. */
 function drawTiles() {
-  const box = $('#everywhere'), n = state.everywhere.length + (state.everywhere.length && state.everywhere.length < 4 ? 1 : 0);
-  const list = n > state.everywhere.length ? [...state.everywhere, { plus: true }] : state.everywhere;
+  const box = $('#everywhere'), n = state.everywhere.length;
   box.style.setProperty('--cols', n <= 4 ? Math.max(1, n) : n <= 6 ? 3 : 4);
   box.classList.toggle('none', !n);
-  reconcile($('#tiles'), list, t => (t.plus ? '+' : t.fav ? `f${t.fav}` : `t${t.tab.id}`), t => {
-    if (t.plus) {
-      const p = el('button', 'tile plus', { type: 'button', title: 'Add a favorite' });
-      p.setAttribute('aria-label', p.title);
-      p.append(icon('plus'));
-      return p;
-    }
+  reconcile($('#tiles'), state.everywhere, t => (t.fav ? `f${t.fav}` : `t${t.tab.id}`), () => {
     const b = el('button', 'tile', { type: 'button', draggable: true });
     b.append(el('img', '', { alt: '', draggable: false }), el('span', 'label'));
     return b;
   }, (n, t) => {
-    if (t.plus) return;
     t.kind = 'fav'; t.id = t.fav; t.key = t.fav ? `f${t.fav}` : `t${t.tab.id}`;
     // A favorite keeps its own icon, even while its tab is showing another site.
     const own = t.fav && (!t.tab || t.tab.away);
@@ -826,7 +818,7 @@ addEventListener('pointerup', e => {
 
 $('#everywhere').addEventListener('click', e => {
   const t = e.target.closest('.tile')?.item;
-  if (e.target.closest('#nofav, .plus')) addSite(true); else if (t) openTile(t);
+  if (e.target.closest('#nofav')) addSite(true); else if (t) openTile(t);
 });
 $('#everywhere').addEventListener('auxclick', e => {
   const t = e.target.closest('.tile')?.item;
@@ -927,7 +919,7 @@ addEventListener('keydown', e => {
   } else if (tileEl && side) {
     (side > 0 ? tileEl.nextElementSibling : tileEl.previousElementSibling)?.focus();
   } else if (tileEl?.item.tab && (e.key === 'Delete' || (e.key === 'Backspace' && e.metaKey))) closeTab(tileEl.item.tab.id);
-  else if (tileEl && !tileEl.item.plus && (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) {
+  else if (tileEl && (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) {
     const b = tileEl.getBoundingClientRect();
     tileMenu(tileEl, { x: b.x + 8, y: b.bottom + 4 });
   } else if (row?.item?.tab && (e.key === 'Delete' || (e.key === 'Backspace' && e.metaKey))) closeTab(row.item.tab.id);
@@ -1099,7 +1091,7 @@ addEventListener('contextmenu', e => {
   const row = e.target.closest('.row');
   const tile = e.target.closest('.tile');
   if (row?.item) rowMenu(row, at);
-  else if (tile && !tile.item.plus) tileMenu(tile, at);
+  else if (tile) tileMenu(tile, at);
   else if (e.target.closest('.dot')) {
     const d = e.target.closest('.dot');
     if (d.item.id !== state.current) go(state.spaces.findIndex(s => s.id === d.item.id));
@@ -1363,7 +1355,7 @@ track.addEventListener('dragstart', e => {
 
 $('#everywhere').addEventListener('dragstart', e => {
   const tile = e.target.closest?.('.tile');
-  if (!tile?.item || tile.item.plus) return e.preventDefault();
+  if (!tile?.item) return e.preventDefault();
   drag = tile.item;
   root.classList.add('grabbing');
   e.dataTransfer.effectAllowed = 'move';
@@ -1402,12 +1394,23 @@ function aim(e) {
     else if (space.id !== spaceId && drag.kind !== 'folder') mark(at('.dot'), 'into', () => (isTab ? sendTab : sendPin)(item, space));
     return;
   }
-  if (at('.split, .hint')) {
-    const { pins } = here();
+  // The whole pinned area takes a drop: the space's name puts it first, the line
+  // last, "Add a website" stands for an empty list, and a gap counts as the row nearest to it.
+  const { pins } = here();
+  const end = pin => (pin ? { parentId: pin.parentId, index: pin.index } : {});
+  if (at('.title')) {
+    const first = shown.querySelector('.pins .row');
+    if (pins[0]?.id === drag.id) return;
+    shown.querySelector('.pins').scrollTop = 0; // so the mark at the top is in sight
+    return mark(first || shown.querySelector('.hint'), first ? 'before' : 'into', () => placePin(end(pins[0])));
+  }
+  if (at('.hint')) return mark(at('.hint'), 'into', () => placePin({}));
+  if (at('.split')) {
     if (isTab || isFav) mark(at('.split'), 'into', () => placePin(pins.length ? { parentId: pins.at(-1).parentId, index: pins.at(-1).index + 1 } : {}));
     return;
   }
-  const row = at('.row');
+  const far = r => { const b = r.getBoundingClientRect(); return Math.max(b.top - e.clientY, e.clientY - b.bottom); };
+  const row = at('.row') || (at('.pins') && [...at('.pins').querySelectorAll('.row')].sort((a, b) => far(a) - far(b))[0]);
   if (!row || row.item?.key === drag.key) return;
   if (row.closest('.tabs') || row.classList.contains('new')) {
     if (drag.kind === 'pin') return mark(row, 'after', () => unpin(drag));

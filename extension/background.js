@@ -203,6 +203,17 @@ async function keepSpare(st, windowId) {
   const t = await quiet(chrome.tabs.get(mine.id));
   if (t && spaceOf(st, t) !== id) await assign(st, t, id);
 }
+/**
+ * Chrome closes our own pages when the extension is reloaded, updated or turned
+ * off, the spare tabs among them. Without this, closing the last tab after that
+ * would close the window.
+ */
+const spareEverywhere = () => run(async st => {
+  for (const { id } of await chrome.windows.getAll({ windowTypes: ['normal'] })) {
+    await currentSpace(st, id);
+    await keepSpare(st, id);
+  }
+});
 async function makeSpare(st, windowId, spaceId, active) {
   const first = (await chrome.tabs.query({ windowId })).find(t => spaceOf(st, t) === spaceId);
   const t = await chrome.tabs.create({ windowId, url: chrome.runtime.getURL('spare.html'), active, ...(first && { index: first.index }) });
@@ -1234,7 +1245,8 @@ const menu = {
   keys: ['Keyboard shortcuts…', windowId => chrome.tabs.create({ windowId, url: 'chrome://extensions/shortcuts' })],
 };
 actions.settings = async (st, { windowId, item }) => { await menu[item][1](windowId); };
-chrome.runtime.onInstalled.addListener(async () => {
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+  if (reason !== 'chrome_update') spareEverywhere(); // that one comes while Chrome is still bringing windows back
   const { hover = true } = await chrome.storage.local.get('hover');
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({ id: 'hover', type: 'checkbox', checked: hover, title: 'Open on hover at the edge', contexts: ['action'] });
@@ -1420,6 +1432,9 @@ chrome.commands.onCommand.addListener((command, tab) => {
     await step(st, windowId, dir);
   });
 });
+
+// Turned on again, or Chrome has started. Nothing tells us which, so allow for windows still being restored.
+chrome.storage.session.get('live').then(({ live }) => { if (!live) setTimeout(spareEverywhere, 4000); });
 
 // Finish filing any tab the worker was stopped in the middle of.
 run(async st => { for (const id of Object.keys(st.fresh)) await fileFresh(st, Number(id)); });

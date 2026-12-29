@@ -88,5 +88,38 @@ export default async function (check) {
       await ctl.run(url => chrome.tabs.create({ url }), web.url(encodeURIComponent('&lt;img src=x onerror=1&gt;')));
       await u.wait(s => s.tabs.some(t => t.startsWith('<img src=x')), 'shown as text');
     });
+    await u.click('#add'); await u.type('Drops'); await u.enter(); await u.wait(s => s.space === 'Drops', 'Drops');
+    const names = s => s.pins.map(x => x.replace('*', '')).join();
+    await check('with nothing pinned, a tab dropped on "Add a website" is pinned', async () => {
+      await open('one'); await open('two'); await open('three'); await open('four');
+      await u.drag(['.tabs .row', 'one'], ['.row.hint'], 0.5); await u.wait(s => names(s) === 'one' && !s.tabs.some(t => t.startsWith('one')), 'pinned');
+    });
+    await check('dropped on the space\'s name it goes first, on the line last', async () => {
+      await u.drag(['.tabs .row', 'two'], ['.title'], 0.5); await u.wait(s => names(s) === 'two,one', 'first');
+      await u.drag(['.tabs .row', 'three'], ['.split'], 0.6); await u.wait(s => names(s) === 'two,one,three', 'last');
+      await u.drag(['.pins .row', 'three'], ['.title'], 0.5); await u.wait(s => names(s) === 'three,two,one', 'a pin moves up too');
+    });
+    await check('the gap between two pinned rows takes a drop', async () => {
+      await u.drag(['.tabs .row', 'four'], ['.pins .row', 'three'], 1.07); await u.wait(s => /^three,(four,two|two),?/.test(names(s)) && names(s).split(',').length === 4, 'in the gap');
+      assert.equal(names(await u.see()), 'three,four,two,one');
+    });
+    await check('on a drag there is no dead spot from the name to the line', async () => {
+      await open('five'); const a = await u.box('.tabs .row', 'five'), top = (await u.box('.title')).top, line = await u.box('.split'), dead = [];
+      await u.mouse('mouseMoved', a.x, a.y); await u.mouse('mousePressed', a.x, a.y, { button: 'left', clickCount: 1 }); await u.mouse('mouseMoved', a.x + 6, a.y + 6, { button: 'left', buttons: 1 }); await sleep(150);
+      for (let y = Math.ceil(top) + 1; y < line.top + line.h - 1; y += 2) {
+        for (let i = 0; i < 2; i++) { await u.mouse('mouseMoved', a.x, y, { button: 'left', buttons: 1 }); await sleep(20); } // the mark follows one move behind
+        if (!await b.panel.run(() => !!document.querySelector('.page:not([inert]) :is(.before, .after, .into)'))) dead.push(y);
+      }
+      await u.mouse('mouseMoved', a.x, a.y, { button: 'left', buttons: 1 }); await sleep(60); await u.mouse('mouseReleased', a.x, a.y, { button: 'left', clickCount: 1 }); await sleep(300);
+      assert.deepEqual(dead, []);
+    });
+    await check('favorites show only themselves, sharing the row, and one can go back to an empty space', async () => {
+      const row = () => b.panel.run(() => { const t = [...document.querySelectorAll('#tiles > *')]; return [t.length, new Set(t.map(x => Math.round(x.getBoundingClientRect().y))).size, Math.round(document.querySelector('#tiles').getBoundingClientRect().right - t.at(-1).getBoundingClientRect().right), document.querySelector('#nofav').getClientRects().length]; });
+      for (const [i, n] of ['one', 'two', 'three'].entries()) {
+        await u.menu('.pins .row', n, 'Move to favorites'); await u.wait(s => s.everywhere.length === i + 1, n); await sleep(250); assert.deepEqual(await row(), [i + 1, 1, 0, 0]);
+      }
+      await u.click('#add'); await u.type('Bare'); await u.enter(); await u.wait(s => s.space === 'Bare', 'Bare');
+      await u.drag(['.tile', 'one'], ['.row.hint'], 0.5); await u.wait(s => names(s) === 'one' && s.everywhere.length === 2, 'moved');
+    });
   } finally { await b.close(); web.close(); }
 }

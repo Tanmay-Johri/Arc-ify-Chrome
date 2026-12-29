@@ -207,8 +207,8 @@ export function ui(panel) {
       const box = page.getBoundingClientRect();
       return {
         space: page.querySelector('.name').textContent, pins: names('.pins .row:not(.ghost)'), tabs: names('.tabs .row:not(.ghost)'),
-        spaces: [...document.querySelectorAll('.dot')].map(d => d.getAttribute('aria-label')), everywhere: [...document.querySelectorAll('.tile:not(.plus)')].map(t => t.textContent),
-        tiles: [...document.querySelectorAll('.tile:not(.plus)')].map(t => `${t.textContent}${t.classList.contains('active') ? '*' : t.classList.contains('asleep') ? '-' : ''}`),
+        spaces: [...document.querySelectorAll('.dot')].map(d => d.getAttribute('aria-label')), everywhere: [...document.querySelectorAll('.tile')].map(t => t.textContent),
+        tiles: [...document.querySelectorAll('.tile')].map(t => `${t.textContent}${t.classList.contains('active') ? '*' : t.classList.contains('asleep') ? '-' : ''}`),
         rows: [...page.querySelectorAll('.pins .row:not(.ghost)')].map(r => `${r.classList.contains('kid') ? '>' : ''}${r.querySelector('.label').textContent}${r.classList.contains('active') ? '*' : r.classList.contains('asleep') ? '-' : ''}`),
         x: Math.round(box.x), toast: document.querySelector('#toast').hidden ? '' : document.querySelector('#toast span').textContent,
       };
