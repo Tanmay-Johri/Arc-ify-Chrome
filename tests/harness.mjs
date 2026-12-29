@@ -31,11 +31,12 @@ export async function site() {
   return { url: name => `${base}/${name}`, close: () => { server.close(); server.closeAllConnections(); } };
 }
 
-export async function launch({ profile, args = [], setup } = {}) {
+export async function launch({ profile, args = [], prefs, headed } = {}) {
   const dir = profile || fs.mkdtempSync(path.join(os.tmpdir(), 'spaces-test-'));
   // On a low battery Chrome halves its frame rate, which would spoil measurements.
   if (!profile) fs.writeFileSync(path.join(dir, 'Local State'), JSON.stringify({ performance_tuning: { battery_saver_mode: { state: 0 } } }));
-  const child = spawn(findBrowser(), ['--headless=new', '--remote-debugging-pipe', '--enable-unsafe-extension-debugging',
+  if (prefs) { fs.mkdirSync(path.join(dir, 'Default'), { recursive: true }); fs.writeFileSync(path.join(dir, 'Default', 'Preferences'), JSON.stringify(prefs)); }
+  const child = spawn(findBrowser(), [...(headed ? [] : ['--headless=new']), '--remote-debugging-pipe', '--enable-unsafe-extension-debugging',
     `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check', '--window-size=1300,900', '--use-mock-keychain', ...args],
   { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
   const [, , , input, output] = child.stdio;
@@ -72,7 +73,7 @@ export async function launch({ profile, args = [], setup } = {}) {
   };
   const find = async test => until(async () => (await targets()).find(test), 'target');
 
-  const b = { product, dir, send, targets, attach, find };
+  const b = { product, pid: child.pid, dir, send, targets, attach, find };
   b.watch = f => { watching.add(f); return () => watching.delete(f); }; // every event: {method, params, sessionId}
   b.event = method => new Promise(yes => listeners.set(method, yes)); // the next one of its kind
   b.start = async () => {

@@ -1274,7 +1274,7 @@ const PEEK_WIDTH = 260;
 /** Is Chrome's side panel showing us in this window? Chrome only says whether it is anywhere, so ask it which. */
 async function panelOpen(windowId) {
   if (!(await chrome.runtime.getContexts({ contextTypes: ['SIDE_PANEL'] })).length) return false;
-  return Promise.race([quiet(chrome.runtime.sendMessage({ type: 'here?', windowId })), new Promise(r => setTimeout(r, 500, true))]);
+  return Promise.race([quiet(chrome.runtime.sendMessage({ type: 'here?', windowId })), new Promise(r => setTimeout(r, 500, false))]); // one on screen answers at once
 }
 async function peek(windowId, side, spaceId) {
   const { hover = true, peekWidth = PEEK_WIDTH, spaces = [] } = await chrome.storage.local.get(['hover', 'peekWidth', 'spaces']);

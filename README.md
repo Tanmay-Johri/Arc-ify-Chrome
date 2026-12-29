@@ -7,11 +7,11 @@
 **Make Chrome look and work like Arc.**<br>
 Colorful spaces you swipe between, your favorite sites on top, and everything else below the line.
 
-**[Download](https://github.com/Tanmay-Johri/Arc-ify-Chrome/releases/latest/download/Arc-ify-Chrome.zip)** &nbsp;·&nbsp; [How to install](#install) &nbsp;·&nbsp; [What it can do](#everything-you-can-do) &nbsp;·&nbsp; [Your data](#your-data)
+**[Download](https://github.com/Tanmay-Johri/Arc-ify-Chrome/releases/latest/download/Arc-ify-Chrome.zip)** &nbsp;·&nbsp; [How to install](#install) &nbsp;·&nbsp; [Set it up](#set-it-up) &nbsp;·&nbsp; [What it can do](#everything-you-can-do) &nbsp;·&nbsp; [Your data](#your-data)
 
 </div>
 
-![Every tab in its place: the sidebar beside a web page, with favorites on top, this space's sites below them and other tabs under a line](docs/images/sidebar.webp)
+![Every tab in its place: Chrome in dark mode with the sidebar on the left. Favorites on top, the space's sites below them, and other tabs under a line](docs/images/sidebar.webp)
 
 It is built on Chrome's own tab groups and bookmarks, so nothing is locked inside the extension.
 
@@ -24,6 +24,7 @@ You need Chrome 141 or newer. Your version is at the top of `chrome://settings/h
 3. Open `chrome://extensions` in Chrome and turn on **Developer mode** (top right).
 4. Click **Load unpacked** (top left) and choose the `Arc-ify Chrome` folder.
 5. Press **⇧⌘S** (**Ctrl+Shift+S** on Windows and Linux) to show the sidebar.
+6. Spend a minute on [Set it up](#set-it-up). It makes a big difference.
 
 In Chrome's list, the extension is called **Spaces Sidebar**.
 
@@ -31,20 +32,56 @@ In Chrome's list, the extension is called **Spaces Sidebar**.
 
 If you used GitHub's green **Code > Download ZIP** button instead, choose the `extension` folder inside the unzipped one.
 
-### Two things worth doing next
-
-- **Put it on the left.** Open `chrome://settings/appearance` and, under **Side panel position**, choose **Left**. Newer versions of Chrome have two settings there; change the one for **Chrome panels**.
-- **Pin its icon.** Click the puzzle piece in the toolbar, then the pin beside **Spaces Sidebar**. Right-click the icon for the settings.
-
 ### Update
 
 Download the new zip, replace the contents of your folder with the new files, and click the reload arrow on **Spaces Sidebar** in `chrome://extensions`. Keep the folder in the same place, or Chrome treats it as a new extension and your spaces lose their looks.
+
+## Set it up
+
+This is the layout the sidebar was made for.
+
+![The recommended layout, with six numbered parts: Chrome's tabs as thin icons, the small gray dots, the back, forward and reload buttons, the address bar, the sidebar's button in the toolbar, and the sidebar on the left](docs/images/setup.webp)
+
+### 1. Make Chrome's own tabs small, and put the sidebar on the left
+
+Everything is on one page. Open `chrome://settings/appearance`:
+
+![Chrome's appearance settings, with Tab position marked 1, Auto-expand tabs on hover marked 2 and Chrome panels marked 3](docs/images/settings.webp)
+
+| | Set | To | Why |
+|---|---|---|---|
+| **1** | **Tab position** | **Vertical** | An extension cannot hide Chrome's tabs. On the side, they can shrink to a thin strip of icons. |
+| **2** | **Auto-expand tabs on hover** | **Off** | Otherwise Chrome's tabs open over the sidebar each time your pointer passes them. |
+| **3** | **Side panel position**, **Chrome panels** | **Left** | The sidebar then sits beside your tabs, and the hover sidebar slides out from the left as well. |
+
+If you see a row for **Gemini** or **Google Search** there, set it to **Right**, so each side has one job.
+
+Then **collapse the tabs**: click the small arrow at the top of the tab strip until only icons are left. You do not need their names there, because the sidebar shows them.
+
+### 2. Keep the sidebar's button in the toolbar
+
+Once the sidebar is hidden, there is nothing in it to click. The button in Chrome's toolbar brings it back, so keep it in sight. In `chrome://extensions`, click **Details** on **Spaces Sidebar** and turn on **Pin to toolbar** (1). The button (2) then stays beside the address bar.
+
+![The Pin to toolbar switch, marked 1, and the sidebar's button in Chrome's toolbar, marked 2](docs/images/pin.webp)
+
+One click hides the sidebar, and the next brings it back. **⇧⌘S** does the same. Right-click the button for the settings.
+
+![A click on the toolbar button hides the sidebar, and another brings it back](docs/images/toggle.webp)
+
+### 3. Good to know
+
+- **New tabs work as always.** ⌘T opens Google's new tab page, and the tab belongs to the space you are in.
+- **Back, forward, reload and the address bar stay at the top of the window.** The sidebar does not repeat them.
+- **Ignore the small gray dots in Chrome's tab strip.** Each is an empty page that waits in a space, so that closing your last tab never closes the space or the window. If you close one, another takes its place the next time you switch tabs.
+- **The colored blocks in the tab strip are your spaces.** Each space is one of Chrome's tab groups.
 
 ## Spaces
 
 Swipe sideways with two fingers on the sidebar to move between spaces. It follows your fingers and decides only when you lift them.
 
-![A space for everything: five spaces side by side, each with its own colors, texture and tabs](docs/images/spaces.webp)
+![Swiping through four spaces. The sidebar and the empty page take on the look of each one](docs/images/swipe.webp)
+
+![A space for everything: four spaces side by side, each with its own sites, colors and texture](docs/images/spaces.webp)
 
 From top to bottom, a space has:
 
@@ -55,13 +92,13 @@ From top to bottom, a space has:
 
 **Unspaced**, the plain black one on the far left, holds every tab that is not in a space.
 
-A space with no tabs shows a blank page in its own colors. One such page always waits in the space on screen, so that closing your last tab never closes the space or the window. It uses about 1 MB, and Chrome's own tab strip shows it as a small grey dot.
+A space with no tabs shows a blank page in its own colors. One such page always waits in the space on screen, so that closing your last tab never closes the space or the window. It uses about 1 MB, and Chrome's own tab strip shows it as a small gray dot.
 
 ## Hidden, but at hand
 
 Hide the sidebar, then touch the edge of the window where it lives. A narrower one slides out over the page and goes when the pointer leaves. Drag its inner edge to change its width.
 
-![There when you reach for it: a narrow sidebar floating over the left edge of a web page](docs/images/hover.webp)
+![The pointer touches the left edge of the page, and a narrow sidebar slides out over it, then leaves again](docs/images/hover.webp)
 
 To turn this off, right-click the extension's icon, or use the **⋯** menu of a space.
 
@@ -69,7 +106,7 @@ To turn this off, right-click the extension's icon, or use the **⋯** menu of a
 
 Hover a space's name and click **⋯**, then **Edit name and look**. Choose up to three colors, light or dark, one of 42 icons, and a texture: film grain, paper, linen, leather, cement, brick, gravel, grass, wood, marble, metal, clouds, smoke, or your own picture.
 
-![Make it yours: the editor for a space, beside the same sidebar in crumpled paper, marble, clouds, leather, metal and grass](docs/images/look.webp)
+![Make it yours: the editor for a space, beside the same sidebar in leather, clouds, grass, smoke, marble and metal](docs/images/look.webp)
 
 ## Everything you can do
 
@@ -106,9 +143,10 @@ Nothing leaves your browser. There is no account, no server and no tracking.
 ## What Chrome does not allow
 
 - The docked sidebar cannot be narrower than 360 pixels. The hover one goes down to 200.
-- An extension cannot hide Chrome's own tab strip. Vertical tabs collapsed to icons take the least room.
+- An extension cannot hide Chrome's own tab strip. That is why [Set it up](#set-it-up) shrinks it to icons.
 - The hover sidebar cannot appear on Chrome's own pages (settings, Google's new tab page, the Web Store) or on the few sites that forbid frames.
-- Chrome shows one side panel at a time, so opening another one, such as Gemini, can close the sidebar.
+- Chrome shows one side panel at a time, so opening another one can close the sidebar.
+- When a video goes full screen, a docked sidebar stays beside it. Hide it with ⇧⌘S. Chrome does not let an extension bring it back by itself afterwards.
 
 It was made and tested on a Mac. It should also work on Windows and Linux, but has not been tried there.
 
@@ -119,13 +157,13 @@ There is nothing to build: `extension` is the whole extension, in plain JavaScri
 ```bash
 node --test tests/unit.test.mjs   # quick checks
 node tests/run.mjs                # drives Chrome in the background, with a temporary profile
-node tools/screenshots.mjs        # takes the pictures on this page
+node tools/screenshots.mjs shots  # takes the pictures on this page (Mac only)
 node tools/textures.mjs           # draws the textures
 ```
 
 These need Node 20.11 or newer. Away from a Mac, say where Chrome is: `BROWSER=/path/to/chrome node tests/run.mjs`.
 
-The pictures show the real sidebar with made-up sites. The window frame around it is drawn, and simpler than Chrome's own.
+The pictures are captures of a real Chrome window with this extension in it. Only the backgrounds, labels, blue marks and pointer are added. The web page and its tabs are made up. Names and icons of other sites belong to their owners and are there as an example.
 
 ## License
 

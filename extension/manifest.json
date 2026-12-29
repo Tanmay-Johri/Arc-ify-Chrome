@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Spaces Sidebar",
-  "version": "1.8.1",
+  "version": "1.8.2",
   "description": "An Arc-style sidebar for Chrome: swipe between spaces, built on your own tab groups and bookmarks.",
   "minimum_chrome_version": "141",
   "permissions": ["tabs", "tabGroups", "bookmarks", "storage", "sidePanel", "contextMenus", "favicon", "sessions", "scripting"],

@@ -1486,7 +1486,7 @@ addEventListener('resize', () => { sized ??= requestAnimationFrame(() => {
 }); });
 
 // The edge of the page asks whether this window already has the sidebar open.
-if (!inPage) chrome.runtime.onMessage.addListener((m, from, reply) => { if (m?.type === 'here?' && m.windowId === windowId) reply(true); });
+if (!inPage) chrome.runtime.onMessage.addListener((m, from, reply) => { if (m?.type === 'here?' && m.windowId === windowId) reply(!document.hidden); });
 
 // The menu on the extension's toolbar icon opens Chrome's own pages; say what to do there.
 chrome.storage.session.onChanged.addListener(c => { if (c.hint?.newValue) toast(c.hint.newValue.text, 15000); });
@@ -1498,10 +1498,10 @@ function remember() { saved.last = JSON.stringify({ windowId, state, shape: SHAP
 // Inside a web page this is the sidebar that slides out (edge.js). It needs a
 // pass from the background worker, or any page could put it on show.
 if (inPage) {
+  parent.postMessage({ spaces: 'ready' }, '*'); // first of all, so it is there before the frame counts as loaded
   const ok = await chrome.runtime.sendMessage({ type: 'claim', token: location.hash.slice(1).split('|')[0] }).then(r => r?.value, () => false);
   if (!ok) { document.body.remove(); throw new Error('Not opened by the extension.'); }
   root.classList.add('inpage');
-  parent.postMessage({ spaces: 'ready' }, '*');
   // Keep it out while something in it is open or being dragged.
   let told = 'free';
   const tell = () => {

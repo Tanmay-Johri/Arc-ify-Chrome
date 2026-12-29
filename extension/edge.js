@@ -9,7 +9,7 @@
   const INTENT = 70;  // ms it has to stay there
   const LINGER = 220; // ms it stays after the pointer has gone
   let host, card, frame, under, on = false, side = 'left', width = 260;
-  let intent, leaving, scrap, held = false, quietUntil = 0, ready = false;
+  let intent, leaving, scrap, held = false, quietUntil = 0, ready = false, barred = false; // barred: this site allows no frames
   let whenDrawn = null, coming = null; // drawn out of sight for a tab you are about to go to
 
   const alive = () => !!chrome.runtime?.id; // false once the extension has been reloaded
@@ -63,13 +63,15 @@
     });
     ready = false;
     (document.documentElement || document).append(host);
-    // A few sites forbid every frame. Better nothing than an empty card.
+    // A few sites forbid every frame, and then an error page loads that says nothing. Better no sidebar than an
+    // empty card. Go by that and not by the clock: a sidebar that is only slow must not be given up on.
     const mine = host;
-    setTimeout(() => { if (host === mine && !ready && !document.hidden) { hide(true); drop(); quietUntil = Infinity; } }, 1500);
+    frame.onload = () => setTimeout(() => { if (host === mine && !ready) { barred = true; coming = null; hide(true); drop(); } }, 400);
   }
 
   function show(p, now) {
     if (on) return;
+    if (barred) return void send({ type: 'unpeek' });
     clearTimeout(scrap); stay();
     if (host && (!host.isConnected || !frame.contentWindow)) drop();
     side = p.side; width = p.width;
@@ -98,7 +100,7 @@
   const leave = ms => { stay(); leaving = setTimeout(() => { leaving = null; if (!held) hide(); }, ms); };
 
   function touch(which) {
-    if (on || intent || performance.now() < quietUntil || document.fullscreenElement) return;
+    if (on || intent || barred || performance.now() < quietUntil || document.fullscreenElement) return;
     intent = setTimeout(async () => {
       const p = await send({ type: 'peek', side: which });
       intent = null;
@@ -126,6 +128,8 @@
     if (e.clientX <= 0) touch('left'); else if (e.clientX >= innerWidth) touch('right');
   }, { passive: true });
   document.addEventListener('mouseenter', () => { if (!on && intent) forget(); }, { passive: true });
+  // A video going full screen covers it, so start afresh on both sides of that.
+  document.addEventListener('fullscreenchange', () => { forget(); quietUntil = 0; if (document.fullscreenElement) hide(true); });
   addEventListener('keydown', e => { if (on && e.key === 'Escape' && e.isTrusted) hide(); }, true);
   addEventListener('blur', () => setTimeout(() => { if (on && document.activeElement !== host) leave(600); }, 0));
   document.addEventListener('visibilitychange', () => { if (document.hidden && on) hide(true); else if (!document.hidden && coming) show(coming, true); });

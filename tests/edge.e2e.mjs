@@ -84,6 +84,15 @@ export default async function (check) {
       const out = () => p.run(() => [document.elementFromPoint(100, 300), document.elementFromPoint(innerWidth - 100, 300)].some(x => x === [...document.documentElement.children].at(-1) && x.tagName === 'DIV')); await sleep(800); assert.equal(await out(), false); await move(p, await edge(p)); await sleep(600); assert.equal(await out(), false);
       await ctl.run(() => chrome.storage.local.set({ hover: true })); await move(p, 500); await sleep(900); await move(p, await edge(p)); await until(out, 'back on'); await move(p, 500); await sleep(500);
     });
+    await check('a sidebar that was slow to load once still comes the next time, after full screen too', async () => {
+      await ctl.run(url => chrome.tabs.create({ url }), web.url('film')); await sleep(600); const p = await page('film');
+      const out = () => p.run(() => [document.elementFromPoint(100, 300), document.elementFromPoint(innerWidth - 100, 300)].some(x => x === [...document.documentElement.children].at(-1) && x.tagName === 'DIV'));
+      await p.run(() => document.body.requestFullscreen()); await sleep(600); await move(p, 500); await move(p, await edge(p)); await sleep(500); assert.equal(await out(), false, 'stays away in full screen'); await p.run(() => document.exitFullscreen()); await sleep(600);
+      await p.cdp('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true }); // hold the frame back, as a busy computer would
+      const stop = b.watch(m => { if (m.method === 'Target.attachedToTarget' && m.params.waitingForDebugger) setTimeout(() => b.send('Runtime.runIfWaitingForDebugger', {}, m.params.sessionId).catch(() => {}), 2200); });
+      await move(p, 500); await sleep(50); await move(p, await edge(p)); await sleep(3200); stop(); await p.cdp('Target.setAutoAttach', { autoAttach: false, waitForDebuggerOnStart: false, flatten: true });
+      await move(p, 600); await sleep(900); assert.equal(await out(), false); await move(p, await edge(p)); await until(out, 'back'); await move(p, 600); await sleep(500); await ctl.run(async url => { const [t] = await chrome.tabs.query({ url }); await chrome.tabs.remove(t.id); }, web.url('film')); await sleep(300);
+    });
     await check('a web page cannot open the sidebar by itself, nor ask it for anything', async () => {
       const p = await page('a'); const r = await p.run(async id => { const f = document.createElement('iframe'); f.src = `chrome-extension://${id}/panel.html`; document.body.append(f); await new Promise(r => setTimeout(r, 900)); return typeof chrome === 'undefined' || !chrome.runtime?.sendMessage; }, b.id); assert.ok(r);
       for (const t of (await b.targets()).filter(t => t.type === 'iframe' && t.url.endsWith('/panel.html'))) { const f = await b.attach(t.targetId); assert.equal(await f.run(() => !!document.querySelector('.page')), false); }
