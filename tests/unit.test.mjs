@@ -84,3 +84,29 @@ test('text stays readable on every color, at every strength', () => {
   }
   assert.ok(low[0] >= 7, `text ${low[0]}`); assert.ok(low[1] >= 4.5, `quiet text ${low[1]}`);
 });
+
+import { landing, snap, give, pullFor, FULL } from '../extension/swipe.js';
+test('a swipe moves one space at most, however fast, and only if it was meant', () => {
+  const at = (gone, speed, travel = gone, width = 360) => landing({ gone, travel, speed, width });
+  for (const speed of [1, 3, 10, 50]) for (const gone of [40, 200, 360, 2000]) { assert.equal(at(gone, speed), 1); assert.equal(at(-gone, -speed), -1); }
+  assert.equal(at(60, 0), 0); assert.equal(at(-60, 0), 0); // too little, at rest
+  assert.equal(at(200, 0), 1); // far enough, however slow
+  assert.equal(at(250, -3), 0); // flicked back
+  assert.equal(at(3, 5), 0); // hardly touched
+  assert.equal(at(-150, 0, 4), 0); // caught hold of while it was sliding in
+  assert.equal(at(-150, 2, 40), 1); // and flicked on
+});
+test('the snap starts at the speed of the fingers, never overshoots and is brisk', () => {
+  for (const [from, to] of [[0.2, 1], [0.8, 0], [2.9, 3], [1, 2]]) for (const speed of [-0.05, -0.002, 0, 0.002, 0.05]) {
+    const x = snap(from, to, speed), side = Math.sign(from - to);
+    assert.ok(Math.abs(x(0) - from) < 1e-9);
+    for (let t = 0; t < 900; t += 4) assert.ok((x(t) - to) * side >= -1e-9, `${from} to ${to} at ${speed}: past it after ${t} ms`);
+    assert.ok(Math.abs(x(260) - to) < 0.02, `${from} to ${to} at ${speed}: ${x(260)} after 260 ms`);
+  }
+  assert.ok(Math.abs(snap(0, 1, 0)(60)) < 0.6, 'not at once either');
+});
+test('pulling stays with the fingers for half a page and then eases into the next, never past it', () => {
+  for (const p of [0, 0.1, 0.3, 0.5]) assert.equal(give(p), p);
+  let last = 0; for (let p = 0; p <= FULL; p += 0.01) { assert.ok(give(p) >= last && give(p) < 1); last = give(p); assert.ok(Math.abs(give(-p) + give(p)) < 1e-12); }
+  for (const x of [-0.9, -0.4, 0, 0.45, 0.7, 0.95]) assert.ok(Math.abs(give(pullFor(x)) - x) < 1e-9);
+});

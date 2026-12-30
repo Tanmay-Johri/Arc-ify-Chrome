@@ -35,9 +35,9 @@ export default async function (check) {
       await u.swipe(1); s = await u.wait(x => x.space === 'Play' && x.x === 0, 'Play'); assert.ok(s.tabs.includes('play-one*'));
     });
     await check('as long as the fingers are down, however slowly they move or rest, nothing is decided', async () => {
-      const where = () => b.panel.run(() => { const v = document.querySelector('#viewport'); return [v.scrollLeft / v.clientWidth, [...document.querySelectorAll('.page')].findIndex(p => !p.inert)]; }); const active = () => ctl.run(async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0].id);
+      const where = () => b.panel.run(() => { const v = document.querySelector('#viewport'), at = -document.querySelector('#track').getBoundingClientRect().left / v.clientWidth; return [Math.round(at * 1000) / 1000, [...document.querySelectorAll('.page')].findIndex(p => !p.inert)]; }); const active = () => ctl.run(async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0].id);
       const [home] = await where(), tab = await active(); const f = u.fingers(); await f.down();
-      for (const [px, share] of [[-90, .25], [-126, .6], [-72, .8], [108, .5], [-108, .8], [230, .16]]) { await f.move(px, 500); await sleep(700); const [at, on] = await where(); assert.ok(Math.abs(home - at - share) < .06, `asked ${share}, is ${home - at}`); assert.equal(on, Math.round(home)); assert.equal(await active(), tab); }
+      for (const [px, share] of [[-90, .25], [-126, .6], [-72, .75], [108, .5], [-108, .75], [230, .16]]) { await f.move(px, 500); await sleep(700); const [at, on] = await where(); assert.ok(Math.abs(home - at - share) < .06, `asked ${share}, is ${home - at}`); assert.equal(on, Math.round(home)); assert.equal(await active(), tab); }
       await f.up(); await sleep(700); assert.deepEqual(await where(), [home, Math.round(home)]); assert.equal(await active(), tab); // let go near the start: back
       await f.down(); await f.move(-230, 900); await sleep(1200); assert.equal(await active(), tab); await f.up(); await sleep(800); assert.deepEqual(await where(), [home - 1, home - 1]); assert.notEqual(await active(), tab); await u.swipe(1); assert.deepEqual(await where(), [home, home]);
     });
@@ -51,6 +51,20 @@ export default async function (check) {
       await make('Bare', 'Red'); const active = () => ctl.run(async () => { const [t] = await chrome.tabs.query({ active: true, currentWindow: true }); return [t.pendingUrl || t.url, t.groupId > 0 ? (await chrome.tabGroups.get(t.groupId)).title : '']; });
       for (let i = 0; i < 4; i++) { const s = await u.see(); assert.deepEqual([s.tabs, s.pins], [[], []]); assert.match((await active())[0], /spare\.html$/); await u.click('.row.new .main'); await until(async () => { const [url, g] = await active(); return /newtab|new-tab-page/.test(url) && g === 'Bare'; }, `Google's page, time ${i + 1}`); await u.wait(x => x.tabs.length === 1 && x.tabs[0].endsWith('*'), 'listed'); await sleep(i % 2 ? 700 : 60); await ctl.run(async () => { const [t] = await chrome.tabs.query({ active: true, currentWindow: true }); await chrome.tabs.remove(t.id); }); await u.wait(x => x.space === 'Bare' && x.tabs.length === 0, 'empty again'); await until(async () => /spare\.html$/.test((await active())[0]), 'blank page'); }
       await u.click('.title .more'); await u.click('#menu button', 'Delete space'); await u.wait(s => !s.spaces.includes('Bare'), 'gone'); await u.click('.dot[aria-label=Play]'); await u.wait(s => s.space === 'Play' && s.x === 0, 'Play'); await sleep(400);
+    });
+    await check('one swipe is one space, however far and fast', async () => {
+      await make('Far', 'Green'); const order = (await u.see()).spaces;
+      for (const dir of [-1, 1, -1, 1]) { const from = order.indexOf((await u.see()).space), f = u.fingers(dir > 0 ? 340 : 20); await f.down(); await f.move(dir * 1100, 120); await f.up(); await sleep(620); const s = await u.see(); assert.equal(order.indexOf(s.space), from + dir); assert.equal(s.x, 0); }
+    });
+    await check('between two empty spaces the blank page changes along with the fingers, and the switch waits for the end', async () => {
+      await make('Near', 'Orange'); const active = () => ctl.run(async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0].id);
+      const onScreen = async () => { for (const t of (await b.targets()).filter(t => t.url.endsWith('spare.html'))) { const p = await b.attach(t.targetId); if (await Promise.race([p.run(() => !document.hidden), sleep(700)])) return p; } };
+      const blank = await until(onScreen, 'the blank page'), was = await active(), looks = (p, sel) => p.run(s => [...document.querySelectorAll(s)].map(n => Math.round((+n.style.opacity || 0) * 100)), sel); await sleep(300);
+      const f = u.fingers(20); await f.down();
+      for (const px of [-90, -80, 60]) { await f.move(px, 250); await sleep(150); const [side, page] = [await looks(b.panel, '#looks > div'), await looks(blank, '#look > div')]; assert.deepEqual(page, side); assert.ok(side.some(o => o > 5 && o < 95), side.join()); }
+      await f.move(-120, 200); assert.equal(await active(), was); await f.up(); await u.wait(s => s.space === 'Far' && s.x === 0, 'Far'); await until(async () => await active() !== was, 'its own blank page'); const next = await until(onScreen, 'the next blank page'); await until(async () => (await looks(next, '#look > div')).join() === (await looks(b.panel, '#looks > div')).join(), 'it to look the same');
+      for (const n of ['Near', 'Far']) { await u.click(`.dot[aria-label=${n}]`); await u.wait(s => s.space === n && s.x === 0, n); await u.click('.title .more'); await u.click('#menu button', 'Delete space'); await u.wait(s => !s.spaces.includes(n), 'gone'); await sleep(400); }
+      await u.click('.dot[aria-label=Play]'); await u.wait(s => s.space === 'Play' && s.x === 0, 'Play'); await sleep(400);
     });
     await check('two quick swipes land two spaces over', async () => {
       await u.swipe(-1); await u.swipe(-1); await u.wait(s => s.space === 'Unspaced' && s.x === 0, 'Unspaced');

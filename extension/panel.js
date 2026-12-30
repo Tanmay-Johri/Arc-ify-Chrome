@@ -1,5 +1,6 @@
 import { HOME, toUrl, siteName, isBlankUrl } from './lib.js';
 import { ICONS, TABS_ICON, guessIcon } from './icons.js';
+import { landing, snap, give, pullFor, FULL } from './swipe.js';
 import { MAX_COLORS, TEXTURES, cleanTheme, freshHue, dotColor, ringColor, backdrop, texture, textureName, isLoud } from './theme.js';
 
 const $ = s => document.querySelector(s);
@@ -453,123 +454,213 @@ function tone(theme) {
   if (root.ring !== focus) { root.ring = focus; root.style.setProperty('--focus', focus); }
 }
 
-// ---------- the pages: Chrome's own scrolling follows the fingers ----------
+// ---------- the pages: they follow the fingers, then snap ----------
 //
-// The pages sit side by side in a scroller that snaps. Chrome knows when
-// fingers are on the trackpad, so it follows them for as long as they are down,
-// even while they rest, and settles on a page only once they let go. We never
-// guess: we draw what goes with the position, and act when it has settled.
-// Only fingers change the space this way. Any other movement, such as our own
-// jumps, can only end on the space you are in.
+// Only Chrome knows when fingers are on the trackpad, and it does not tell a
+// page. But it shows in how it scrolls. So the wheel moves a scroller nobody
+// sees, very wide and with one place to snap to, in the middle: with the fingers
+// down it goes exactly where they go, even while they rest, and as they lift it
+// jumps back to the middle. The pages are moved by us, so they need not follow
+// the long glide a trackpad adds after a flick.
 
 const viewport = $('#viewport');
-let moving = false;  // between the first movement and coming to rest
-let heading = null, setOff = 0; // the page we are scrolling to ourselves, and since when
-let hands = 0;       // when fingers last moved here
-for (const t of ['wheel', 'touchstart', 'touchmove']) viewport.addEventListener(t, () => { hands = performance.now(); }, { passive: true });
+let at = 0;          // where the pages are, counted in pages
+let grip = null;     // while fingers are on: the page they took hold of, and how far they have gone
+let goal = null;     // the page we are sliding to
+let due = null;      // the space to switch to once the slide has arrived
+let moving = false;  // from the first movement until it comes to rest
+let tinting = false; // the blank page beside us changes color along with this slide
+let middle = 0, wide = 0;
 const lined = () => [...track.children].filter(p => !p.classList.contains('skip'));
-const pageWidth = () => track.getBoundingClientRect().width;
+const pageOf = id => [...track.children].find(p => !p.ghost && p.dataset.key === id);
 
 /** Background, dots and text color for wherever the pages are now. */
 function follow() {
-  const pages = lined(), w = pageWidth();
+  const pages = lined();
   if (!pages.length) return;
-  const at = w ? Math.min(pages.length - 1, Math.max(0, viewport.scrollLeft / w)) : Math.max(0, pages.indexOf(shown)); // no size yet: still out of sight
-  let i = Math.floor(at), p = at - i;
-  if (p < 0.004) p = 0; else if (p > 0.996) { i++; p = 0; }
+  const x = Math.min(pages.length - 1, Math.max(0, at));
+  let i = Math.floor(x), p = x - i;
+  if (p < 0.001) p = 0; else if (p > 0.999) { i++; p = 0; }
+  const move = `translateX(${-100 * (i + p)}%)`;
+  if (track.style.transform !== move) track.style.transform = move;
   const a = pages[i], b = p ? pages[i + 1] : null;
   pages.forEach((n, k) => { const far = k < i - 1 || k > i + 2; if (n.far !== far) n.classList.toggle('far', n.far = far); }); // only what is near is kept ready
   blend(a.dataset.key, b?.dataset.key, p);
+  tint(a.dataset.key, b?.dataset.key, p);
   tone(trial || (p > 0.5 ? b : a).item.theme); // text around the pages turns light or dark halfway
   for (const d of $('#dots').children) {
     const on = d.dataset.key === a.dataset.key ? 1 - p : d.dataset.key === b?.dataset.key ? p : 0;
     if (d.on !== on) { d.on = on; d.style.setProperty('--on', on.toFixed(3)); }
   }
 }
-// Settling takes a while, and by then it has long been clear where. So once the
-// fingers are off, act. A touch says when they lift. A trackpad does not, but it
-// shows: with fingers down the pages move exactly as far as the fingers do.
-// When they move further, or without any fingers moving, Chrome is settling.
-let lifted = false, target = null, apart = 0, touching = false;
-const pushes = [], places = []; // [time, distance] of late: what the fingers did, and where the pages were
-const since = (list, t) => { while (list.length && list[0][0] < t) list.shift(); };
-viewport.addEventListener('wheel', e => { pushes.push([performance.now(), e.deltaMode ? e.deltaX * 16 : e.deltaX]); }, { passive: true });
-viewport.addEventListener('touchstart', () => { lifted = false; touching = true; }, { passive: true });
-for (const t of ['touchend', 'touchcancel']) viewport.addEventListener(t, e => { if (!e.touches.length) { touching = false; lifted = true; settling(); } }, { passive: true });
-viewport.addEventListener('scrollsnapchanging', e => {
-  target = e.snapTargetInline;
-  // It names a page that is not even the nearest: that is where a flick will end.
-  const k = lined().indexOf(target);
-  // (Where the pages are reaches us a little late, so allow for how fast they go.)
-  const speed = places.length > 1 ? Math.abs(places.at(-1)[1] - places[0][1]) / Math.max(8, places.at(-1)[0] - places[0][0]) : 0;
-  if (!touching && k >= 0 && Math.abs(viewport.scrollLeft / pageWidth() - k) > 0.57 + (speed * 45) / pageWidth()) lifted = true;
-  settling();
-});
-function watchFingers() {
-  const now = performance.now(), x = viewport.scrollLeft;
-  places.push([now, x]);
-  since(places, now - 90); since(pushes, now - 260);
-  if (touching || (!pushes.length && now - hands > 260)) return; // fingers that say so themselves, or our own movement
-  const [t0, x0] = places[0], went = x - x0;
-  if (now - t0 < 30 || Math.abs(went) < 4) return;
-  const sum = (a, b) => pushes.reduce((s, [t, d]) => s + (t > a && t <= b ? d : 0), 0);
-  const most = sum(t0 - 60, now), least = sum(t0 + 20, now - 40), dir = Math.sign(went); // events and positions reach us up to a few frames apart
-  const with_ = went * dir <= most * dir + 6 && went * dir >= least * dir - 6;
-  apart = with_ ? 0 : apart + 1;
-  if (apart >= 2) lifted = true; else if (with_ && now - t0 > 60 && pushes.length > 3) lifted = false;
+
+// Between two empty spaces, the blank page beside us (spare.js) changes along.
+// It takes on the whole look of the next space before we switch to that space's
+// own blank page, so there is nothing to see of the switch.
+const air = new BroadcastChannel('blend');
+const empty = id => { const s = state?.spaces.find(x => x.id === id); return !!s && !s.last; };
+function tint(a, b, p) {
+  if (!tinting) return;
+  const [one, two] = [empty(a), !!b && empty(b)];
+  if (one || two) air.postMessage({ windowId, a: one ? a : b, b: one && two ? b : null, p: one && two ? p : 0 });
 }
-/** The fingers are off: go where the pages are settling. */
-function settling() {
-  if (!lifted || !moving || heading || !state || hands < setOff || !target?.isConnected || target.ghost || target.dataset.key === state.current) return;
-  const i = state.spaces.findIndex(s => s.id === target.dataset.key);
-  if (inPage) { // going there takes this copy of the sidebar away, so have the next one drawn, and let this one all but arrive
-    const s = state.spaces[i];
-    if (s?.last) prepare(s.last, s.id);
-    if (Math.abs(viewport.scrollLeft - lined().indexOf(target) * pageWidth()) > pageWidth() * 0.05) return;
+
+/** Do something that changes which pages are in line, while they stay where they are on screen. */
+function inPlace(page, change) {
+  const off = at - lined().indexOf(page);
+  change();
+  const i = lined().indexOf(page);
+  if (i >= 0) at = i + off;
+}
+function setOff() {
+  if (moving) return;
+  moving = true;
+  root.classList.add('dragging');
+  hideTip(); closeMenu();
+}
+/** Slide to a page, starting at the speed it already has (pages per ms). */
+let frame = 0;
+function slide(page, speed = 0) {
+  goal = page;
+  setOff();
+  cancelAnimationFrame(frame);
+  if (calm.matches || document.hidden || !wide) return arrive();
+  const from = at, to = lined().indexOf(page), where = snap(from, to, speed);
+  let start;
+  const step = now => {
+    start ??= now - 8; // under way in the first picture already
+    at = where(now - start);
+    const left = Math.abs(at - to);
+    if (left * wide < 0.7) return arrive();
+    follow();
+    // Switching takes this copy of the sidebar away, so first be all but there.
+    if (due && inPage && !tinting && left < 0.05) { const id = due; due = null; switchNow(id); }
+    frame = requestAnimationFrame(step);
+  };
+  frame = requestAnimationFrame(step);
+}
+/** Be on a page, with every other one back in line and the page of a deleted space gone. */
+function rest(page) {
+  for (const p of [...track.children]) if (p.ghost && p !== page) p.remove(); else p.classList.remove('skip');
+  at = Math.max(0, lined().indexOf(page));
+  follow();
+}
+function arrive() {
+  const page = goal, to = due;
+  cancelAnimationFrame(frame);
+  goal = due = null;
+  moving = false;
+  root.classList.remove('dragging');
+  rest(page);
+  tinting = false;
+  if (to && to !== state.current) switchNow(to); else soon();
+}
+
+const pushes = []; // [time, distance] of what the fingers did of late
+const since = (list, t) => { while (list.length && list[0][0] < t) list.shift(); return list; };
+let armed = null;     // fingers have come down: where the scroller was then
+let settled = true;   // the scroller is back in the middle
+let touching = false;
+/** Fingers took hold of the pages, maybe while these were still sliding. */
+function grab(zero) {
+  cancelAnimationFrame(frame);
+  const page = goal || shown;
+  if ([...track.children].some(p => p.classList.contains('skip'))) inPlace(page, () => { for (const p of track.children) p.classList.remove('skip'); });
+  grip = { page, due, zero, pull: pullFor(at - lined().indexOf(page)), x: zero, places: [[performance.now() - 16, zero]] };
+  goal = due = armed = null;
+  settled = false;
+  tinting = !!state && !state.active;
+  setOff();
+}
+function pull(x) {
+  const pages = lined(), i = pages.indexOf(grip.page), now = performance.now(), was = grip.x;
+  grip.x = x;
+  grip.places.push([now, x]);
+  since(grip.places, now - 80);
+  // One page to each side and no further.
+  grip.pull = Math.max(i ? -FULL : 0, Math.min(i < pages.length - 1 ? FULL : 0, grip.pull + (x - was) / wide));
+  at = i + give(grip.pull);
+  follow();
+}
+function release() {
+  const g = grip, now = performance.now(), [t0, x0] = g.places[0];
+  grip = null;
+  const pages = lined(), i = pages.indexOf(g.page);
+  const speed = (g.x - x0) / Math.max(16, now - t0);
+  const by = landing({ gone: (at - i) * wide, travel: g.x - g.zero, speed, width: wide });
+  let page = pages[i + by] || g.page;
+  if (page === g.page && !g.due) page = shown; // the space may have been changed for you meanwhile
+  const s = state?.spaces.find(x => x.id === page.dataset.key);
+  if (s && !page.ghost && s.id !== state.current) {
+    if (inPage || (tinting && empty(s.id))) {
+      due = s.id;
+      tinting &&= empty(s.id);
+      if (inPage && s.last) prepare(s.last, s.id); // have the next copy of the sidebar drawn by then
+    } else { goal = page; tinting = false; switchNow(s.id); }
   }
-  go(i);
+  slide(page, speed / wide);
+}
+
+// Not passive, though nothing is ever prevented: only then does Chrome tell the first event of a stroke from the rest.
+viewport.addEventListener('wheel', e => {
+  const now = performance.now(), dx = e.deltaMode ? e.deltaX * 16 : e.deltaX, last = pushes.at(-1)?.[0] || 0;
+  if (dx) { pushes.push([now, dx]); since(pushes, now - 260); }
+  if (e.cancelable && (!grip || now - last > 60)) {
+    if (grip) release(); // the last stroke ended without a sign
+    armed = viewport.scrollLeft;
+  }
+}, { passive: false });
+viewport.addEventListener('touchstart', () => { touching = true; armed = viewport.scrollLeft; }, { passive: true });
+for (const t of ['touchend', 'touchcancel']) viewport.addEventListener(t, e => { if (!e.touches.length) { touching = false; armed = null; if (grip) release(); } }, { passive: true });
+
+/** Is the scroller moving in a way the fingers did not? Then they are off, and it is on its way back. */
+function leaving(x) {
+  if (touching || Math.abs(x - middle) >= Math.abs(grip.x - middle)) return false;
+  const step = x - grip.x, now = performance.now(), late = pushes.filter(p => p[0] > now - 60);
+  if (!late.length) return true;
+  if (late.length > 1 && late.every(p => Math.sign(p[1]) !== Math.sign(step))) return true;
+  return Math.abs(step) > 24 + 2 * Math.abs(late.reduce((sum, p) => sum + p[1], 0));
 }
 viewport.addEventListener('scroll', () => {
-  if (!moving) { moving = true; target = null; apart = 0; places.length = 0; root.classList.add('dragging'); hideTip(); closeMenu(); }
-  follow();
-  watchFingers();
-  settling();
+  const x = viewport.scrollLeft;
+  if (!grip) {
+    if (!touching && !since(pushes, performance.now() - 260).length) return; // not by hand
+    if (armed !== null) { if (Math.abs(x - armed) < 1) return; grab(armed); } else if (settled && Math.abs(x - middle) >= 1) grab(middle); else return;
+  }
+  if (leaving(x)) release(); else pull(x);
 }, { passive: true });
 viewport.addEventListener('scrollend', () => {
-  const byHand = hands > setOff;
-  let page = lined()[Math.round(viewport.scrollLeft / pageWidth())];
-  if (heading && page !== heading && !byHand) { // the first step of a jump, or one that was overtaken: carry on
-    viewport.scrollTo({ left: lined().indexOf(heading) * pageWidth(), behavior: performance.now() - setOff < 700 ? 'smooth' : 'instant' });
+  if (touching) return;
+  const g = grip, now = performance.now();
+  if (g && now - g.places[0][0] < 40 && pushes.at(-1)?.[0] > now - 20) { // most likely the end of the stroke before; make sure
+    setTimeout(() => { if (grip === g && Math.abs(viewport.scrollLeft - middle) < 1) { release(); settled = true; } }, 120);
     return;
   }
-  moving = lifted = false;
-  heading = null;
-  root.classList.remove('dragging');
-  if (!byHand && shown?.isConnected && page !== shown) page = shown;
-  // After a jump, put back the pages it passed over.
-  for (const p of [...track.children]) if (p.ghost && p !== page) p.remove(); else p.classList.remove('skip');
-  if (page) viewport.scrollLeft = lined().indexOf(page) * pageWidth();
-  follow();
-  setOff = performance.now(); // what comes next starts afresh
-  if (byHand && state && page && !page.ghost && page.dataset.key !== state.current) go(state.spaces.findIndex(s => s.id === page.dataset.key));
-  else soon();
+  if (g) release();
+  recentre();
 });
+/** Put the scroller back in the middle, ready for the next stroke. */
+function recentre() {
+  middle = (viewport.scrollWidth - viewport.clientWidth) / 2;
+  if (Math.abs(viewport.scrollLeft - middle) >= 1) viewport.scrollLeft = middle;
+  middle = viewport.scrollLeft; // it may round
+  settled = true;
+}
+function measureUp() {
+  wide = viewport.clientWidth;
+  if (wide && !grip) recentre();
+}
 
 /** Bring a page on screen: sliding there, past nothing in between, or at once. */
 function show(page, from, atOnce) {
-  if (page === heading || (moving && !heading)) return; // on its way, or the fingers are in charge
-  const x = () => lined().indexOf(page) * pageWidth();
-  if (!from || from === page || atOnce) { viewport.scrollTo({ left: x(), behavior: 'instant' }); return; }
-  if (Math.abs(viewport.scrollLeft - x()) < 1) return;
+  if (grip || page === goal || (due && page.dataset.key !== due)) return; // the fingers are in charge, or it is on its way
+  if (moving && (!from || atOnce)) { goal = page; return arrive(); }
+  if (moving && from === page) return slide(page); // called back halfway
+  if (!from || from === page || atOnce || Math.abs(at - lined().indexOf(page)) < 0.001) return rest(page);
   const all = [...track.children], [a, b] = [all.indexOf(from), all.indexOf(page)];
-  if (Math.abs(a - b) > 1) {
-    all.forEach((p, k) => p.classList.toggle('skip', k > Math.min(a, b) && k < Math.max(a, b)));
-    viewport.scrollTo({ left: lined().indexOf(from) * pageWidth(), behavior: 'instant' });
-  }
+  if (Math.abs(a - b) > 1) inPlace(from, () => all.forEach((p, k) => p.classList.toggle('skip', k > Math.min(a, b) && k < Math.max(a, b))));
   for (const p of [from, page]) p.classList.toggle('far', p.far = false);
-  heading = page;
-  setOff = performance.now();
-  viewport.scrollTo({ left: x(), behavior: 'smooth' });
+  slide(page);
 }
 
 /** The first picture appears in place; motion starts once it has been painted at its real size. */
@@ -582,15 +673,16 @@ function begin() {
 let shown = null; // the page on screen
 function render() {
   const first = !track.children.length;
+  if (!wide) measureUp();
   index = Math.max(0, state.spaces.findIndex(s => s.id === state.current));
   if (first) root.classList.add('still');
 
   // A deleted space's page stays until it has slid away.
-  reconcile(track, state.spaces, s => s.id, makePage, updatePage, n => {
+  inPlace(goal || shown, () => reconcile(track, state.spaces, s => s.id, makePage, updatePage, n => {
     if (n !== shown || calm.matches || document.hidden) return n.remove();
     n.ghost = true;
     n.inert = true;
-  });
+  }));
   const page = [...track.children].find(n => !n.ghost && n.dataset.key === state.spaces[index].id);
   const from = shown;
   shown = page;
@@ -694,9 +786,16 @@ function go(i) {
   const s = state?.spaces[i];
   if (!s) return;
   closeMenu();
-  if (s.id === state.current) { soon(); return; }
-  act('switch', { spaceId: s.id }, st => { st.current = s.id; setActive(st, s.last); });
+  if (s.id === state.current) {
+    if (due) { due = null; show(shown, shown); }
+    soon();
+  } else if (!state.active && empty(s.id) && !calm.matches && !document.hidden && !grip) { // from one empty space to another: see tint()
+    due = s.id;
+    tinting = true;
+    show(pageOf(s.id), shown);
+  } else { due = null; tinting = false; switchNow(s.id); }
 }
+const switchNow = id => act('switch', { spaceId: id }, st => { st.current = id; setActive(st, st.spaces.find(s => s.id === id)?.last); });
 
 const tabsOf = s => [...s.tabs, ...Object.values(s.open), ...Object.values(s.kids).flat()];
 const globalTabs = st => st.everywhere.flatMap(t => t.tab || []);
@@ -1478,6 +1577,7 @@ addEventListener('resize', () => { sized ??= requestAnimationFrame(() => {
   sized = undefined;
   if (!track.children.length) return;
   shown?.querySelectorAll('.pins, .tabs').forEach(edges);
+  measureUp();
   if (!moving) show(shown, shown);
   follow();
   fitDots();
@@ -1486,7 +1586,23 @@ addEventListener('resize', () => { sized ??= requestAnimationFrame(() => {
 }); });
 
 // The edge of the page asks whether this window already has the sidebar open.
-if (!inPage) chrome.runtime.onMessage.addListener((m, from, reply) => { if (m?.type === 'here?' && m.windowId === windowId) reply(!document.hidden); });
+if (!inPage) chrome.runtime.onMessage.addListener((m, from, reply) => { if (m?.type === 'here?' && m.windowId === windowId) reply(!document.hidden && (innerWidth || true)); });
+
+// Chrome gives the keyboard to a sidebar it opens. When that only came back after
+// full screen, your keys are still meant for the page, a video's shortcuts say.
+// So pass them on until you click in here.
+if (!inPage) chrome.storage.session.get('lend').then(({ lend }) => {
+  if (lend?.windowId !== windowId || Date.now() - lend.at > 4000) return;
+  const stop = new AbortController();
+  addEventListener('pointerdown', () => stop.abort(), { capture: true, signal: stop.signal });
+  for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
+    if (e.key === 'Tab') return stop.abort(); // you are finding your way around in here
+    if (document.activeElement !== document.body || e.metaKey || e.ctrlKey || !state?.active) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const { key, code, keyCode, shiftKey, altKey, repeat } = e;
+    chrome.tabs.sendMessage(state.active.id, { key: { type, key, code, keyCode, which: keyCode, shiftKey, altKey, repeat } }).catch(() => {});
+  }, { capture: true, signal: stop.signal });
+});
 
 // The menu on the extension's toolbar icon opens Chrome's own pages; say what to do there.
 chrome.storage.session.onChanged.addListener(c => { if (c.hint?.newValue) toast(c.hint.newValue.text, 15000); });
@@ -1502,6 +1618,8 @@ if (inPage) {
   const ok = await chrome.runtime.sendMessage({ type: 'claim', token: location.hash.slice(1).split('|')[0] }).then(r => r?.value, () => false);
   if (!ok) { document.body.remove(); throw new Error('Not opened by the extension.'); }
   root.classList.add('inpage');
+  // Standing in for the docked one after full screen: any click in it is enough for Chrome to open that again.
+  if (location.hash.split('|')[3] === 'stay') addEventListener('click', () => { chrome.sidePanel.open({ windowId }).catch(() => {}); }, true);
   // Keep it out while something in it is open or being dragged.
   let told = 'free';
   const tell = () => {

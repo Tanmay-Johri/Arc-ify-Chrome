@@ -73,10 +73,14 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 #nofav:hover { background: var(--hover); color: var(--text); }
 #nofav svg { width: 15px; height: 15px; }
 
-#viewport { flex: 1; min-height: 0; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain; outline: none; }
+/* What the fingers really move is #run, which has nothing in it to see. The pages stay on screen and are moved by panel.js. */
+#viewport { container-type: inline-size; flex: 1; min-height: 0; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain; outline: none; }
 .grabbing #viewport { overflow: hidden; } /* or dragging a tab to the side would scroll it */
-#track { display: flex; height: 100%; }
-.page { scroll-snap-align: start; scroll-snap-stop: always; color: var(--text); position: relative; flex: 0 0 100%; min-width: 0; height: 100%; display: flex; flex-direction: column; padding: 0 8px; }
+#run { position: relative; width: 24000px; height: 100%; }
+#run::after { content: ''; position: absolute; inset: 0 auto 0 calc(50% - 50cqw); width: 100cqw; scroll-snap-align: center; scroll-snap-stop: always; pointer-events: none; }
+#stage { position: sticky; left: 0; width: 100cqw; height: 100%; overflow: clip; }
+#track { display: flex; height: 100%; will-change: transform; }
+.page { color: var(--text); position: relative; flex: 0 0 100%; min-width: 0; height: 100%; display: flex; flex-direction: column; padding: 0 8px; }
 /* Wider than the rows, so their shadows are not clipped. */
 .pins, .tabs { position: relative; margin-inline: -8px; padding: 4px 8px 0; overflow: hidden auto; scrollbar-width: none; border-block: .5px solid transparent; transition: border-color .12s; }
 /* Pins may use whatever room the tabs below do not need. */

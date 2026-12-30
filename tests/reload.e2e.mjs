@@ -9,7 +9,7 @@ export default async function (check) {
       if (space !== 'Unspaced') { await u.click('#add'); await u.type(space); await u.enter(); await u.wait(s => s.space === space, space); }
       await check(`${space}: after ${how}${open ? ' and opening the sidebar' : ''}, closing the only tab keeps the window`, async () => {
         const { id } = await b.ctl.run(() => chrome.tabs.create({ url: 'chrome://extensions/' }));
-        await b.ctl.run(async id => { const me = (await chrome.tabs.getCurrent()).id; for (const t of await chrome.tabs.query({})) if (![id, me].includes(t.id) && !/spare\.html$/.test(t.url)) await chrome.tabs.remove(t.id); }, id);
+        await b.ctl.run(async id => { const me = (await chrome.tabs.getCurrent()).id; for (const t of await chrome.tabs.query({})) if (![id, me].includes(t.id) && !/spare\.html$/.test(t.url)) await chrome.tabs.remove(t.id).catch(() => {}); }, id); // one may be closing already
         if (space !== 'Unspaced') await until(() => b.ctl.run(async id => (await chrome.tabs.get(id)).groupId !== -1, id), 'the tab to join the space');
         await sleep(600);
         const pages = async () => (await b.targets()).filter(t => t.type === 'page' && !/panel\.html$/.test(t.url));

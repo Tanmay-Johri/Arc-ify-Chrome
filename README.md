@@ -77,7 +77,7 @@ One click hides the sidebar, and the next brings it back. **⇧⌘S** does the s
 
 ## Spaces
 
-Swipe sideways with two fingers on the sidebar to move between spaces. It follows your fingers and decides only when you lift them.
+Swipe sideways with two fingers on the sidebar to move between spaces. It follows your fingers and decides only when you lift them. Then it snaps into place. One swipe moves one space, however fast it is. Between two empty spaces, the empty page changes color along with the sidebar.
 
 ![Swiping through four spaces. The sidebar and the empty page take on the look of each one](docs/images/swipe.webp)
 
@@ -133,7 +133,7 @@ Change the shortcuts at `chrome://extensions/shortcuts`.
 
 Nothing leaves your browser. There is no account, no server and no tracking.
 
-- **When you install it, Chrome warns that it can "read and change all your data on all websites".** The hover sidebar needs this, because it has to appear on top of any page. The script that does it, [`extension/edge.js`](extension/edge.js), watches the pointer near the edge and does not read the page.
+- **When you install it, Chrome warns that it can "read and change all your data on all websites".** The hover sidebar needs this, because it has to appear on top of any page. The script that does it, [`extension/edge.js`](extension/edge.js), watches the pointer near the edge and notices when something goes full screen. It does not read what is on the page.
 - **Favorites and pinned sites are bookmarks**, in `Other bookmarks > Sidebar Spaces`. The pins of Unspaced are your bookmarks bar.
 - **Spaces are tab groups** with the same name.
 - If you sync bookmarks, your spaces and their sites reach your other computers that have the extension. Colors and textures stay on each computer.
@@ -146,7 +146,7 @@ Nothing leaves your browser. There is no account, no server and no tracking.
 - An extension cannot hide Chrome's own tab strip. That is why [Set it up](#set-it-up) shrinks it to icons.
 - The hover sidebar cannot appear on Chrome's own pages (settings, Google's new tab page, the Web Store) or on the few sites that forbid frames.
 - Chrome shows one side panel at a time, so opening another one can close the sidebar.
-- When a video goes full screen, a docked sidebar stays beside it. Hide it with ⇧⌘S. Chrome does not let an extension bring it back by itself afterwards.
+- When a video goes full screen, the docked sidebar makes room for it and comes back afterwards. If you leave with Esc, Chrome does not let an extension open it again until you click something. Until then the page shows a stand-in, which looks and works the same but covers the edge of the page.
 
 It was made and tested on a Mac. It should also work on Windows and Linux, but has not been tried there.
 

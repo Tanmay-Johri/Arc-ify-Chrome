@@ -10,6 +10,7 @@
   const LINGER = 220; // ms it stays after the pointer has gone
   let host, card, frame, under, on = false, side = 'left', width = 260;
   let intent, leaving, scrap, held = false, quietUntil = 0, ready = false, barred = false; // barred: this site allows no frames
+  let standing = false, cleared = null, full = innerWidth; // standing in for the docked sidebar; that one was put away for full screen
   let whenDrawn = null, coming = null; // drawn out of sight for a tab you are about to go to
 
   const alive = () => !!chrome.runtime?.id; // false once the extension has been reloaded
@@ -27,6 +28,7 @@
 
   function build(p) {
     host = document.createElement('div');
+    host.stay = !!p.stay;
     host.style.cssText = 'all:initial!important;position:fixed!important;inset:0 auto auto 0!important;width:0!important;height:0!important;z-index:2147483647!important;';
     const root = host.attachShadow({ mode: 'closed' });
     const style = document.createElement('style');
@@ -38,13 +40,14 @@
       /* A frame that has nothing to show yet is drawn white. Keep it out of sight until it says it has painted. */
       iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; color-scheme: light dark; opacity: 0; }
       .painted iframe { opacity: 1; }
+      .stay { top: 0; bottom: 0; border-radius: 0; box-shadow: none; } .stay.left { left: 0; } .stay.right { right: 0; } .stay .grip { display: none; }
       .under { position: absolute; inset: 0; }
       .grip { position: absolute; top: 0; bottom: 0; width: 7px; cursor: ew-resize; } .left .grip { right: 0; } .right .grip { left: 0; }
       .sizing iframe { pointer-events: none; }
       @media (prefers-reduced-motion: reduce) { .card, .on { transition: none; } }`;
     card = document.createElement('div');
     frame = document.createElement('iframe');
-    frame.src = `${chrome.runtime.getURL('panel.html')}#${p.token}|${p.spaceId || ''}|${night.matches ? 'dark' : 'light'}`;
+    frame.src = `${chrome.runtime.getURL('panel.html')}#${p.token}|${p.spaceId || ''}|${night.matches ? 'dark' : 'light'}|${p.stay ? 'stay' : ''}`;
     under = document.createElement('div');
     under.className = 'under';
     const grip = document.createElement('div');
@@ -70,13 +73,15 @@
   }
 
   function show(p, now) {
-    if (on) return;
-    if (barred) return void send({ type: 'unpeek' });
+    if (on && (standing || !p.stay)) return;
+    if (on) hide(true);
+    standing = !!p.stay;
+    if (barred) return standing ? undefined : void send({ type: 'unpeek' });
     clearTimeout(scrap); stay();
-    if (host && (!host.isConnected || !frame.contentWindow)) drop();
+    if (host && (host.stay !== standing || !host.isConnected || !frame.contentWindow)) drop();
     side = p.side; width = p.width;
     if (!host) build(p);
-    card.className = `card ${side}${now ? ' now' : ''}`;
+    card.className = `card ${side}${now ? ' now' : ''}${standing ? ' stay' : ''}`;
     card.style.width = `${width}px`;
     paper(p.look);
     coming = null;
@@ -87,17 +92,17 @@
   }
   function hide(now) {
     if (!on) return;
-    on = false;
+    on = standing = false;
     stay();
     card.classList.toggle('now', !!now);
     card.classList.remove('on');
     if (!document.hidden) send({ type: 'unpeek' });
     clearTimeout(scrap);
-    scrap = setTimeout(drop, now ? 0 : 20000); // ready for the next time, but not for ever
+    scrap = setTimeout(drop, host.stay ? 3000 : now ? 0 : 20000); // ready for the next time, but not for ever; a stand-in may still be doing what you clicked
   }
   function drop() { host?.remove(); host = card = frame = under = null; on = false; }
   const stay = () => { clearTimeout(leaving); leaving = null; };
-  const leave = ms => { stay(); leaving = setTimeout(() => { leaving = null; if (!held) hide(); }, ms); };
+  const leave = ms => { if (standing) return; stay(); leaving = setTimeout(() => { leaving = null; if (!held) hide(); }, ms); };
 
   function touch(which) {
     if (on || intent || barred || performance.now() < quietUntil || document.fullscreenElement) return;
@@ -129,8 +134,28 @@
   }, { passive: true });
   document.addEventListener('mouseenter', () => { if (!on && intent) forget(); }, { passive: true });
   // A video going full screen covers it, so start afresh on both sides of that.
-  document.addEventListener('fullscreenchange', () => { forget(); quietUntil = 0; if (document.fullscreenElement) hide(true); });
-  addEventListener('keydown', e => { if (on && e.key === 'Escape' && e.isTrusted) hide(); }, true);
+  document.addEventListener('fullscreenchange', async () => {
+    forget(); quietUntil = 0;
+    if (document.fullscreenElement) {
+      hide(true);
+      const before = cleared, now = send({ type: 'makeRoom' });
+      cleared = Promise.all([before, now]).then(([a, b]) => a || b?.value);
+      return;
+    }
+    const was = cleared;
+    cleared = null;
+    if (!await was) return;
+    const p = (await send({ type: 'comeBack' }))?.value;
+    if (p && !document.hidden && !document.fullscreenElement) show(p, true);
+  });
+  // The stand-in's time is up at the next click or key that Chrome counts as one.
+  for (const t of ['click', 'auxclick', 'keyup']) addEventListener(t, e => {
+    // Docking takes the keyboard away from the page, so not while you are about to type here.
+    if (standing && e.isTrusted && navigator.userActivation.isActive && !typing()) send({ type: 'dock' });
+  }, true);
+  const typing = () => { const n = document.activeElement; return !!n && (n.isContentEditable || /^(INPUT|TEXTAREA|SELECT|IFRAME)$/.test(n.tagName)); };
+  addEventListener('resize', () => { if (standing && on && innerWidth < full - 40) hide(true); full = innerWidth; }); // the docked one is taking its place
+  addEventListener('keydown', e => { if (on && !standing && e.key === 'Escape' && e.isTrusted) hide(); }, true);
   addEventListener('blur', () => setTimeout(() => { if (on && document.activeElement !== host) leave(600); }, 0));
   document.addEventListener('visibilitychange', () => { if (document.hidden && on) hide(true); else if (!document.hidden && coming) show(coming, true); });
   addEventListener('message', e => { // the sidebar has a dialog or menu open, or something is being dragged
@@ -156,7 +181,7 @@
     document.addEventListener('visibilitychange', ask);
     fetchNext().then(ask);
     // No message listener here: Chrome puts waiting pages to sleep, and then whoever asks waits for ever.
-    chrome.storage.session.onChanged.addListener(c => { if (c.opened) hide(); });
+    chrome.storage.session.onChanged.addListener(c => { if (c.opened) { if (standing) setTimeout(hide, 300, true); else hide(); } });
   } else {
     // A page that has just been opened from the sidebar: have it out before the page draws.
     if (!document.hidden) send({ type: 'carried' }).then(p => { if (p?.value && !document.hidden) show(p.value, true); });
@@ -174,8 +199,9 @@
       scrap = setTimeout(() => { coming = null; drop(); }, 4000); // you did not come after all
       return true;
     }
+    if (m?.key) { (document.activeElement || document.body).dispatchEvent(new KeyboardEvent(m.key.type, { ...m.key, bubbles: true, cancelable: true, composed: true })); return; }
     if (m?.peek) show(m.peek, true); // you switched tabs in the sidebar: it stays out
-    else if (m?.unpeek) hide();
+    else if (m?.unpeek) { if (standing) setTimeout(hide, 300, true); else hide(); }
     });
   }
 })();

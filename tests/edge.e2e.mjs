@@ -47,7 +47,7 @@ export default async function (check) {
       const w = await peek.run(() => innerWidth); assert.ok(w >= 200 && w <= 300, `${w}px wide`); assert.equal((await ui(peek).see()).space, 'Solo');
     });
     await check('in it too, nothing is decided while the fingers are down', async () => {
-      const at = () => peek.run(() => { const v = document.querySelector('#viewport'); return v.scrollLeft / v.clientWidth; }); const tab = () => ctl.run(async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0].id); await sleep(500); const home = await at(), was = await tab(); const f = ui(peek).fingers(40);
+      const at = () => peek.run(() => { const v = document.querySelector('#viewport'), at = -document.querySelector('#track').getBoundingClientRect().left / v.clientWidth; return Math.round(at * 1000) / 1000; }); const tab = () => ctl.run(async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0].id); await sleep(500); const home = await at(), was = await tab(); const f = ui(peek).fingers(40);
       await f.down(); await f.move(-100, 400); await sleep(500); const first = await at(); assert.ok(home - first > .05 && home - first < .45, `${home} to ${first}`); /* the first few pixels only start it */ for (const [px, share] of [[-70, .27], [-40, .42], [150, -.15]]) { await f.move(px, 500); await sleep(800); assert.ok(Math.abs(first - await at() - share) < .08, `${share}: ${first - await at()}`); assert.equal(await tab(), was); } await f.up(); await sleep(700); assert.equal(await at(), home); assert.equal(await tab(), was);
     });
     await check('switching to an empty space in it shows the blank page, and it stays out', async () => {
@@ -61,7 +61,7 @@ export default async function (check) {
       await to(solo); await until(v, 'still out on a page'); await sleep(700);
       await ctl.run(async () => { const [g] = await chrome.tabGroups.query({ title: 'Bare' }); const t = await chrome.tabs.create({ url: 'chrome://newtab/', active: false }); await chrome.tabs.group({ groupId: g.id, tabIds: [t.id] }); }); await sleep(400); // only an unused new tab in it
       const w = await until(v, 'the sidebar'); await w.click('.dot[aria-label=Bare]').catch(() => {}); await until(async () => (await where()).join() === 'spare.html,Bare', 'the blank page and not the new tab'); await until(outOnBlank, 'still out on the blank page');
-      const p = await blank(); assert.equal(await p.run(() => document.body.innerText.trim()), ''); assert.match(await p.run(() => document.body.style.background), /gradient/);
+      const p = await blank(); assert.equal(await p.run(() => document.body.innerText.trim()), ''); assert.match(await p.run(() => document.querySelector('#look .seen').style.background), /gradient/);
       await to(solo); await ctl.run(async url => { const t = (await chrome.tabs.query({ currentWindow: true })).find(t => t.url === url); await chrome.tabs.update(t.id, { active: true }); }, web.url('read')); await sleep(500);
     });
     await check('it goes when the pointer moves away, and comes back', async () => {

@@ -1271,14 +1271,31 @@ const peeking = new (class extends Set {
 })();
 const passes = new Set();  // one per frame, so no web page can open the sidebar by itself
 const PEEK_WIDTH = 260;
-/** Is Chrome's side panel showing us in this window? Chrome only says whether it is anywhere, so ask it which. */
+/** Is Chrome's side panel showing us in this window, and how wide? Chrome only says whether it is anywhere, so ask it which. */
 async function panelOpen(windowId) {
   if (!(await chrome.runtime.getContexts({ contextTypes: ['SIDE_PANEL'] })).length) return false;
   return Promise.race([quiet(chrome.runtime.sendMessage({ type: 'here?', windowId })), new Promise(r => setTimeout(r, 500, false))]); // one on screen answers at once
 }
+
+/**
+ * While something fills the screen, a docked sidebar makes room for it. Chrome
+ * lets us close it, but opens it again only upon a click or a key. Leaving with
+ * Escape is neither, and then a stand-in takes its place, drawn by the page at
+ * the same spot and size, until you next click or press something.
+ *   away: windowId -> { tabId, width, standing: the stand-in is needed }
+ */
+const awayNow = async () => (await chrome.storage.session.get('away')).away || {};
+let awayLast = Promise.resolve();
+const setAway = change => (awayLast = awayLast.then(async () => { const away = await awayNow(); change(away); await chrome.storage.session.set({ away }); }).catch(() => {}));
+async function stand(windowId) {
+  await setAway(away => { if (away[windowId]) away[windowId].standing = true; });
+  return peek(windowId);
+}
+
 async function peek(windowId, side, spaceId) {
   const { hover = true, peekWidth = PEEK_WIDTH, spaces = [] } = await chrome.storage.local.get(['hover', 'peekWidth', 'spaces']);
-  if (!hover || !await isNormal(windowId)) { peeking.delete(windowId); return null; }
+  const away = (await awayNow())[windowId], stay = !!away?.standing;
+  if ((!hover && !stay) || !await isNormal(windowId)) { peeking.delete(windowId); return null; }
   const [open, layout] = await Promise.all([panelOpen(windowId), quiet(chrome.sidePanel.getLayout?.())]);
   const at = layout?.side || 'right';
   if (open || (side && side !== at)) return null;
@@ -1287,11 +1304,30 @@ async function peek(windowId, side, spaceId) {
   const theme = themeOf(s), token = crypto.randomUUID();
   passes.add(token);
   peeking.add(windowId);
-  return { side: at, width: peekWidth, token, look: { light: lookOf(theme, theme.look === 'dark'), dark: lookOf(theme, theme.look !== 'light') } };
+  return { side: at, width: stay ? away.width : peekWidth, stay, token, look: { light: lookOf(theme, theme.look === 'dark'), dark: lookOf(theme, theme.look !== 'light') } };
 }
 const isOurs = from => new URL(from.url || 'about:blank').protocol === 'chrome-extension:';
+const dock = windowId => {
+  quiet(chrome.storage.session.set({ lend: { windowId, at: Date.now() } })); // see panel.js
+  return chrome.sidePanel.open({ windowId }).then(() => true, () => panelOpen(windowId).then(Boolean));
+};
 const edgeActions = {
-  carried: async (msg, tab) => (peeking.has(tab.windowId) && (await chrome.tabs.get(tab.id)).active ? peek(tab.windowId) : null),
+  carried: async (msg, tab) => {
+    if (!(await chrome.tabs.get(tab.id)).active) return null;
+    if ((await awayNow())[tab.windowId]) return stand(tab.windowId); // a page that has just arrived is not full screen, so whatever was has gone
+    return peeking.has(tab.windowId) ? peek(tab.windowId) : null;
+  },
+  /** Something in this tab fills the screen. Answers whether there was a docked sidebar to put away. */
+  makeRoom: async (msg, { id: tabId, windowId }) => {
+    const width = await panelOpen(windowId);
+    if (!width) return false;
+    await setAway(away => { away[windowId] = { tabId, width }; });
+    await quiet(chrome.sidePanel.close({ windowId }));
+    return true;
+  },
+  /** It no longer does. (Chrome allows opening it only in the very first moment of answering a click.) */
+  comeBack: (msg, tab) => dock(tab.windowId).then(ok => (ok ? null : stand(tab.windowId))),
+  dock: (msg, tab) => dock(tab.windowId),
   /** For a blank page that waits: what it will need if it comes on screen while the sidebar is out. */
   peekHere: async (msg, tab) => {
     const was = peeking.has(tab.windowId), { live } = await chrome.storage.session.get('live');
@@ -1321,6 +1357,9 @@ async function prepare(windowId, { tabId, spaceId }) {
   }
 }
 async function carryPeek(tabId, windowId) {
+  const away = (await awayNow())[windowId];
+  if (away && !away.standing && away.tabId !== tabId) await stand(windowId); // you left the full-screen tab for another
+  else if (away?.standing) peeking.add(windowId); // we may have been asleep since
   if (!peeking.has(windowId)) return;
   const tab = await quiet(chrome.tabs.get(tabId));
   if (!tab || spare(tab)) return; // our blank page asks for it itself
@@ -1333,7 +1372,8 @@ async function carryPeek(tabId, windowId) {
   if (/^chrome/.test(tab.url || '')) peeking.delete(windowId); // a page that is still loading asks for it itself
 }
 chrome.sidePanel.onOpened?.addListener(async ({ windowId }) => {
-  if (!peeking.delete(windowId)) return;
+  if ((await awayNow())[windowId]) await setAway(away => { delete away[windowId]; }); else if (!peeking.has(windowId)) return;
+  peeking.delete(windowId);
   await chrome.storage.session.set({ opened: Date.now() });
   const [t] = await chrome.tabs.query({ windowId, active: true });
   if (t) quiet(chrome.tabs.sendMessage(t.id, { unpeek: true }));
@@ -1418,6 +1458,7 @@ chrome.windows.onCreated.addListener(w => {
   run(async st => { st.windowAt[w.id] = at; });
 });
 chrome.windows.onRemoved.addListener(id => run(async st => {
+  await setAway(away => { delete away[id]; });
   delete st.current[id]; delete st.active[id]; delete st.windowAt[id];
   for (const k of Object.keys(st.lastTab)) if (k.startsWith(`${id}:`)) delete st.lastTab[k];
   const left = new Set((await chrome.tabs.query({})).map(t => String(t.id)));

@@ -1,6 +1,6 @@
 // node tests/run.mjs            -> your installed Chrome, headless, throwaway profile
 // BROWSER=/path/to/chrome node tests/run.mjs
-const suites = ['spaces', 'pins', 'hard', 'undo', 'undo2', 'restart', 'arc', 'tidy', 'edge'].filter(s => !process.argv[2] || process.argv[2] === s);
+const suites = ['spaces', 'pins', 'hard', 'undo', 'undo2', 'restart', 'arc', 'tidy', 'edge', 'screen'].filter(s => !process.argv[2] || process.argv[2] === s);
 let failed = 0;
 const run = async name => {
   const lines = []; let ok = 0;
